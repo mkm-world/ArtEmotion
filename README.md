@@ -12,7 +12,7 @@ This project investigates how people describe and rate their emotional responses
 
 | Subtask | Question | Main development result |
 | --- | --- | --- |
-| 1. Caption emotion | Which of eight emotions does a caption express, and does the image help? | Fine-tuned XLM-R scored **0.5400 macro-F1** using captions alone. A LaBSE–CLIP fusion run recorded **0.549** in the project presentation. A matched text and image-swap comparison is still pending. |
+| 1. Caption emotion | Which of eight emotions does a caption express, and does the image help? | Fine-tuned LaBSE with CLIP scored **0.5486 macro-F1**, versus **0.5367** for the matched text-only model. Image swaps lowered macro-F1 to **0.5269** on average. The organizers’ text-only reference scored **0.550**. |
 | 2. Sentiment from revealed votes | What share of a target language group responds positively when other groups' votes are available? | The CLIP-based model reached **0.7180 bits per annotator**, compared with **0.7954** for the organizers' blend. XGBoost reached **0.7110** on development. The CLIP-based model performed best in painting-grouped cross-validation. |
 | 3. Image-only sentiment | Given only a painting and a language, how does predicted positivity vary across groups? | The SigLIP 2–CLIP blend selected in cross-validation reached **0.4980 cultural contrast** on development. Standalone SigLIP 2 reached **0.4989** on the same split. |
 
@@ -20,7 +20,7 @@ Higher macro-F1 and cultural contrast are better. Lower log loss is better. ST3 
 
 ## Browse the project
 
-[ST1](ST1/) covers caption emotion classification, [ST2](ST2/) covers sentiment prediction from revealed votes, and [ST3](ST3/) covers image-only sentiment prediction. Each folder contains its notebooks and any associated scripts and result files. ST1's saved scores are in the notebook outputs.
+[ST1](ST1/) covers caption emotion classification, [ST2](ST2/) covers sentiment prediction from revealed votes, and [ST3](ST3/) covers image-only sentiment prediction. Each folder contains its notebooks and any associated scripts and result files. ST1 includes [frozen encoder results](ST1/results/frozen-encoders/leaderboard_configurations.csv), [fine-tuned LaBSE results](ST1/results/fine-tuned-labse/fusion_vs_text_configurations.csv), and [local development decoy scores](ST1/results/fine-tuned-labse/development_decoy_scores.json).
 
 | Area | Start here |
 | --- | --- |
@@ -38,4 +38,4 @@ Higher macro-F1 and cultural contrast are better. Lower log loss is better. ST3 
 4. For **ST2**, run the notebooks in the order in the table, from baselines through XGBoost. Later notebooks read earlier prediction exports. Run [CLIP feature extraction](ST2/notebooks/ST2_CLIP_Image_Embeddings.ipynb) before fitting the image-prior model, and set its `EMBEDDING_DIR` to the cache directory if it is stored elsewhere.
 5. For **ST3**, run the frozen-encoder notebook to create the image features, then run the low-vote notebook before the blend comparison. The blend comparison reads the saved fold assignments and predictions from the low-vote run.
 
-Local ST2 and ST3 scripts save results in their subtask's `results/` folder. Colab notebooks use the output directory configured in their setup cells. The local ST3 scripts can reuse the image embeddings from `ST2/clip_cache/`. The repository includes aggregate score tables and selected notebook outputs. The notebooks regenerate local data copies, feature caches, per-example predictions, and submission archives as needed.
+Local ST2 and ST3 scripts save results in their subtask's `results/` folder. Colab notebooks use the output directory configured in their setup cells. The local ST3 scripts can reuse the image embeddings from `ST2/clip_cache/`. The repository includes aggregate score tables and selected notebook outputs. The [ST1 decoy scoring script](ST1/scripts/score_development_decoys.py) takes the official annotations, the development input CSV, and a saved ST1 predictions CSV from the completed fine-tuned LaBSE experiment. It scores the 7,946 pairs with unique public gold matches. The notebooks regenerate local data copies, feature caches, per-example predictions, and submission archives as needed.

@@ -1,0 +1,16 @@
+{
+  "text": {
+    "pairs": 7946,
+    "languages": 28,
+    "real_macro_f1": 0.536943845087299,
+    "decoy_macro_f1": 0.536943845087299,
+    "prediction_change_rate": 0.0
+  },
+  "multimodal": {
+    "pairs": 7946,
+    "languages": 28,
+    "real_macro_f1": 0.5485746192569046,
+    "decoy_macro_f1": 0.5234398835117711,
+    "prediction_change_rate": 0.13264535615403977
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "fusion_run": "fusion__clip_l14__labse_st1_ft__mlp3__42",
+  "text_run": "text__none__labse_st1_ft__mlp3__42",
+  "seed": 42,
+  "mean_fusion_f1": 0.5485610143910467,
+  "mean_fusion_gain": 0.01183078035427565,
+  "bootstrap_interval_for_this_seed": [
+    0.004988393859591561,
+    0.020607557792244133
+  ],
+  "bootstrap_repetitions": 750
+}
