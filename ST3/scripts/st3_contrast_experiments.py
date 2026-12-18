@@ -12,7 +12,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from threadpoolctl import threadpool_limits
 
-from st3_clip_baseline import KEY, evaluate, vote_counts
+from st3_clip_baseline import KEY, SHARED_CLIP_CACHE, SUBTASK_DIR, evaluate, vote_counts
 
 
 EXCLUDED_AT_TEST = {"English", "Arabic", "Chinese"}
@@ -265,10 +265,10 @@ def load_data(data_dir, cache_dir, feature_npz):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
-    parser.add_argument("--cache-dir", type=Path, default=Path("clip_cache"))
+    parser.add_argument("--cache-dir", type=Path, default=SHARED_CLIP_CACHE)
     parser.add_argument("--feature-npz", type=Path, help="Full-coverage cache from the frozen vision notebook")
     parser.add_argument("--reference-c", type=float, default=0.3)
-    parser.add_argument("--output-dir", type=Path, default=Path("st3_contrast_results"))
+    parser.add_argument("--output-dir", type=Path, default=SUBTASK_DIR / "results" / "contrast-experiments")
     args = parser.parse_args()
     reference = f"logistic_c{args.reference_c:g}"
 

@@ -11,7 +11,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from st2_artist_grouped_cv import CLIP, GBM_BLEND, use_artist_folds
-from st2_vision_prior_cv import EXCLUDED_FINAL_TARGETS, ROOT, load_siglip2, load_stage5, score_scope
+from st2_vision_prior_cv import EXCLUDED_FINAL_TARGETS, SUBTASK_DIR, load_siglip2, load_stage5, score_scope
 
 MODEL = "Masked eight-emotion network"
 EMOTIONS = ["amusement", "awe", "contentment", "excitement", "anger", "disgust", "fear", "sadness"]
@@ -161,14 +161,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "st2_masked_emotion_results")
+    parser.add_argument("--output-dir", type=Path, default=SUBTASK_DIR / "results" / "masked-emotion")
     args = parser.parse_args()
     torch.set_num_threads(4)
     stage5 = load_stage5(args.data)
     assignment = use_artist_folds(stage5)
-    stored = pd.read_csv(ROOT / "st2_artist_grouped_results" / "artist_folds.csv")
+    stored = pd.read_csv(SUBTASK_DIR / "results" / "artist-grouped" / "artist_folds.csv")
     pd.testing.assert_frame_equal(assignment.reset_index(drop=True), stored)
-    images, cache_key = images_for_artworks(stage5, ROOT / "st2_vision_prior_results" / "siglip2_base_224.npz")
+    images, cache_key = images_for_artworks(stage5, SUBTASK_DIR / "results" / "vision-prior" / "siglip2_base_224.npz")
     counts = emotion_counts(stage5)
     cv = stage5["cv_rows"]
     prediction = np.full(len(cv), np.nan)
@@ -186,7 +186,7 @@ def main():
         target_language=stage5["languages"].take(cv["target"]),
     )
     current[MODEL] = prediction
-    previous = pd.read_csv(ROOT / "st2_artist_grouped_results" / "oof_predictions.csv.gz")
+    previous = pd.read_csv(SUBTASK_DIR / "results" / "artist-grouped" / "oof_predictions.csv.gz")
     frame = previous.merge(current, on=keys, validate="one_to_one", how="outer")
     if len(frame) != len(previous) or frame[[CLIP, GBM_BLEND, MODEL]].isna().any().any():
         raise ValueError("Predictions and the artist-grouped reference rows failed to align.")

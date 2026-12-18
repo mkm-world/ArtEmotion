@@ -1,6 +1,6 @@
 """Train and score ST3 using cached CLIP-L/14 features.
 
-Run: python3 st3_clip_baseline.py --data-dir /path/to/official/dataset
+Run: python3 ST3/scripts/st3_clip_baseline.py --data-dir /path/to/official/dataset
 Requires NumPy, pandas, SciPy and scikit-learn.
 """
 
@@ -14,6 +14,9 @@ import pandas as pd
 from scipy.sparse import csr_matrix, hstack, vstack
 from sklearn.linear_model import LogisticRegression
 from threadpoolctl import threadpool_limits
+
+SUBTASK_DIR = Path(__file__).resolve().parents[1]
+SHARED_CLIP_CACHE = SUBTASK_DIR.parent / "ST2" / "clip_cache"
 
 KEY = ["painting", "language"]
 POSITIVE = {"amusement", "awe", "contentment", "excitement"}
@@ -81,8 +84,8 @@ def evaluate(dev, prediction):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
-    parser.add_argument("--cache-dir", type=Path, default=Path("clip_cache"))
-    parser.add_argument("--output-dir", type=Path, default=Path("st3_clip_results"))
+    parser.add_argument("--cache-dir", type=Path, default=SHARED_CLIP_CACHE)
+    parser.add_argument("--output-dir", type=Path, default=SUBTASK_DIR / "results" / "clip-baseline")
     args = parser.parse_args()
 
     counts = vote_counts(args.data_dir)

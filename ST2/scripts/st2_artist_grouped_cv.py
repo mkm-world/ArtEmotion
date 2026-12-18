@@ -1,7 +1,7 @@
 """Refit the fixed ST2 contenders with no artist shared across CV folds.
 
 Usage:
-    python st2_artist_grouped_cv.py DATA_DIR SIGLIP2_CACHE [--output-dir DIR]
+    python /path/to/ST2/scripts/st2_artist_grouped_cv.py DATA_DIR SIGLIP2_CACHE [--output-dir DIR]
 
 Requires the same dependencies as st2_vision_prior_cv.py, plus XGBoost.
 """
@@ -18,7 +18,7 @@ from threadpoolctl import threadpool_limits
 from st2_vision_prior_cv import (
     EXCLUDED_FINAL_TARGETS,
     MODELS as VISION_MODELS,
-    ROOT,
+    SUBTASK_DIR,
     load_siglip2,
     load_stage5,
     score_scope,
@@ -26,7 +26,7 @@ from st2_vision_prior_cv import (
 
 CLIP, SIGLIP2, VISION_BLEND, GBM_BLEND = VISION_MODELS
 MODELS = [CLIP, VISION_BLEND, GBM_BLEND]
-GBM_NOTEBOOK = ROOT / "notebooks" / "ST2" / "ST2_Optional_GBM_Stacker.ipynb"
+GBM_NOTEBOOK = SUBTASK_DIR / "notebooks" / "ST2_Optional_GBM_Stacker.ipynb"
 
 
 def use_artist_folds(stage5):
@@ -85,7 +85,7 @@ def calibrated_gbm_predictions(stage5):
     run_cell(12)
     run_cell(14, stop_before="cv_weights =")
     pd.testing.assert_frame_equal(context["cv_rows"], stage5["cv_rows"])
-    settings = pd.read_csv(ROOT / "st2_gbm_results" / "cv_settings.csv")
+    settings = pd.read_csv(SUBTASK_DIR / "results" / "xgboost" / "cv_settings.csv")
     setting = settings.loc[settings["calibrated"]].sort_values("cv_log_loss_bits").iloc[0]
     leaves, iterations, include_image = int(setting["leaves"]), int(setting["iterations"]), bool(setting["include_image"])
 
@@ -115,7 +115,7 @@ def calibrated_gbm_predictions(stage5):
 def run(data_dir, siglip2_cache):
     stage5 = load_stage5(data_dir)
     assignments = use_artist_folds(stage5)
-    settings = pd.read_csv(ROOT / "st2_stage5_results" / "cv_settings.csv").iloc[0]
+    settings = pd.read_csv(SUBTASK_DIR / "results" / "clip-image-prior" / "cv_settings.csv").iloc[0]
     if settings["calibrated"]:
         raise ValueError("Expected the original uncalibrated Stage 5 configuration.")
     setting = int(settings["pca_components"]), float(settings["image_penalty"])
@@ -158,7 +158,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data_dir", type=Path)
     parser.add_argument("siglip2_cache", type=Path)
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "st2_artist_grouped_results")
+    parser.add_argument("--output-dir", type=Path, default=SUBTASK_DIR / "results" / "artist-grouped")
     args = parser.parse_args()
 
     with threadpool_limits(limits=1):

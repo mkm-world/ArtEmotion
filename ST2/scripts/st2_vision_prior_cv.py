@@ -1,7 +1,7 @@
 """Compare frozen visual priors using the released Stage 5 ST2 validation.
 
 Run from any directory with:
-    python st2_vision_prior_cv.py DATA_DIR SIGLIP2_CACHE [--output-dir DIR]
+    python /path/to/ST2/scripts/st2_vision_prior_cv.py DATA_DIR SIGLIP2_CACHE [--output-dir DIR]
 
 SIGLIP2_CACHE follows the ST3 low-vote notebook's NPZ format: image paths,
 L2-normalized features, and a cache key with the pinned checkpoint revision.
@@ -17,8 +17,8 @@ from scipy.sparse import csr_matrix
 from threadpoolctl import threadpool_limits
 
 
-ROOT = Path(__file__).resolve().parent
-NOTEBOOK = ROOT / "notebooks" / "ST2" / "ST2_Stage5_CLIP_Image_Prior.ipynb"
+SUBTASK_DIR = Path(__file__).resolve().parents[1]
+NOTEBOOK = SUBTASK_DIR / "notebooks" / "ST2_Stage5_CLIP_Image_Prior.ipynb"
 KEY = ["painting", "source_language", "target_language", "fold", "mask"]
 BASELINE = "Stage 5 CLIP"
 MODELS = [
@@ -48,8 +48,8 @@ def load_stage5(data_dir):
     run_cell(1, "annotations_path =")
     context.update(
         TASK_REPO=data_dir.resolve(),
-        EMBEDDING_DIR=ROOT / "clip_cache",
-        STAGE3_4_DIR=ROOT / "st2_stage3_4_results",
+        EMBEDDING_DIR=SUBTASK_DIR / "clip_cache",
+        STAGE3_4_DIR=SUBTASK_DIR / "results" / "matrix-factorization",
     )
     task_file = context["task_file"]
     context["annotations_path"] = task_file("annotations/artelingo28_train_val.csv")
@@ -94,7 +94,7 @@ def run_models(context, cache):
         index=cv.index,
     ).join(cv[["fold", "mask", "n_revealed", "k_target", "n_target"]])
     existing = pd.concat(
-        [pd.read_csv(ROOT / "st2_gbm_results" / f"fold_{fold}.csv.gz") for fold in context["fold_ids"]],
+        [pd.read_csv(SUBTASK_DIR / "results" / "xgboost" / f"fold_{fold}.csv.gz") for fold in context["fold_ids"]],
         ignore_index=True,
     )
     frame = frame.merge(existing[KEY + ["n_revealed", "k_target", "n_target",
@@ -104,7 +104,7 @@ def run_models(context, cache):
     if len(frame) != len(existing) or frame[["stage5_p_positive", "gbm_p_positive"]].isna().any().any():
         raise ValueError("Current folds, reveal masks, or gold counts differ from the saved predictions.")
 
-    settings = pd.read_csv(ROOT / "st2_stage5_results" / "cv_settings.csv").iloc[0]
+    settings = pd.read_csv(SUBTASK_DIR / "results" / "clip-image-prior" / "cv_settings.csv").iloc[0]
     if bool(settings["calibrated"]):
         raise ValueError("Expected the original uncalibrated Stage 5 settings.")
     setting = int(settings["pca_components"]), float(settings["image_penalty"])
@@ -182,12 +182,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data_dir", type=Path)
     parser.add_argument("siglip2_cache", type=Path)
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "st2_vision_prior_results")
+    parser.add_argument("--output-dir", type=Path, default=SUBTASK_DIR / "results" / "vision-prior")
     args = parser.parse_args()
 
     with threadpool_limits(limits=1):
         frame, cache_key, setting = run_models(load_stage5(args.data_dir), args.siglip2_cache)
-    existing_score = pd.read_csv(ROOT / "st2_gbm_results" / "cv_comparison.csv").loc[
+    existing_score = pd.read_csv(SUBTASK_DIR / "results" / "xgboost" / "cv_comparison.csv").loc[
         lambda rows: rows["method"].eq("Stage 5 CLIP image prior"), "log_loss_bits",
     ].item()
     all_targets = score_scope(frame, "all_cv_targets")

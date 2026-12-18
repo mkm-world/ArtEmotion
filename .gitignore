@@ -2,7 +2,7 @@
 .DS_Store
 /.chart-data-*/
 /slides/
-/st2_agent_guide.md
+/ST2/st2_agent_guide.md
 /tests.ipynb
 .ipynb_checkpoints/
 __pycache__/
@@ -14,7 +14,8 @@ __pycache__/
 # Downloaded data, saved features, and checkpoints
 /data/
 /artemotion-28*/
-/clip_cache/
+/ST2/clip_cache/
+.st2_stage0_cache/
 *.npy
 *.npz
 *.pt
