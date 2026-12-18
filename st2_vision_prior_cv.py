@@ -18,7 +18,7 @@ from threadpoolctl import threadpool_limits
 
 
 ROOT = Path(__file__).resolve().parent
-NOTEBOOK = ROOT / "ST2_Stage5_CLIP_Image_Prior.ipynb"
+NOTEBOOK = ROOT / "notebooks" / "ST2" / "ST2_Stage5_CLIP_Image_Prior.ipynb"
 KEY = ["painting", "source_language", "target_language", "fold", "mask"]
 BASELINE = "Stage 5 CLIP"
 MODELS = [

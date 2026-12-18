@@ -26,7 +26,7 @@ from st2_vision_prior_cv import (
 
 CLIP, SIGLIP2, VISION_BLEND, GBM_BLEND = VISION_MODELS
 MODELS = [CLIP, VISION_BLEND, GBM_BLEND]
-GBM_NOTEBOOK = ROOT / "ST2_Optional_GBM_Stacker.ipynb"
+GBM_NOTEBOOK = ROOT / "notebooks" / "ST2" / "ST2_Optional_GBM_Stacker.ipynb"
 
 
 def use_artist_folds(stage5):

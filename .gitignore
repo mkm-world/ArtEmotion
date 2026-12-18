@@ -30,7 +30,8 @@ fold_[0-9]*.csv.gz
 artist_folds.csv
 *.zip
 
-# LaTeX build files
+# Local report source and LaTeX build files
+/paper/
 *.aux
 *.bbl
 *.blg
