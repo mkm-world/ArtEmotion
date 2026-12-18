@@ -1,0 +1,226 @@
+\documentclass[11pt]{article}
+% SemEval review is non-anonymous. ACL preprint mode preserves the author block and page numbers.
+\usepackage[preprint]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+
+\title{Kayode at SemEval-2027 Task 12: Modeling Cross-Cultural Artwork Responses from Captions, Images, and Revealed Votes}
+\author{Kayode Makinde \\ African Institute of Mathematical Sciences, South Africa}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study all three subtasks of ArtEmotion-28. For caption emotion classification (ST1), a LaBSE--CLIP fusion run recorded 0.549 development macro-F1, and fine-tuned text-only XLM-R scored 0.5400. For cross-language sentiment prediction from revealed votes (ST2), pooling and a CLIP prior reduce development log loss from 0.7954 to 0.7180 bits per annotator. An exploratory gradient booster reaches 0.7110 on development, while the CLIP-prior model leads in artwork-held-out cross-validation. For image-only sentiment prediction (ST3), we fit language-specific visual predictors using vote counts, including low-support pairs with a separate training intercept. A SigLIP~2--CLIP blend selected by painting-grouped cross-validation reaches 0.4980 development cultural contrast, and the best standalone model reaches 0.4989.
+
+Project code and experiment notes are available on \href{https://github.com/mkm-world/ArtEmotion}{GitHub}.
+\end{abstract}
+
+\section{Introduction}
+Art viewers describe responses to the same painting in different languages, and their accounts can disagree about both the emotion and its valence. ArtEmotion-28 draws on ArtELingo-28, a collection of multilingual responses to WikiArt paintings \citep{mohamed2024artelingo}. We study three subtasks of SemEval-2027 Task~12 \citep{artemotion2027}. Subtask~1 (ST1) predicts an eight-way emotion label and asks whether the painting adds evidence to a viewer's caption. Subtask~2 (ST2) predicts the share of positive responses in a target language given the same painting and the distributions revealed for other languages. Subtask~3 (ST3) estimates the same share from the painting and target language alone.
+
+We reuse frozen CLIP ViT-L/14 image features across the three subtasks. In ST1, we concatenate the painting vector with a caption vector before classification. In ST2, we use it to estimate a starting point for the painting's overall positivity and its language-specific deviations. Revealed responses then update this estimate. In ST3, we fit language-specific image weights on frozen CLIP and SigLIP~2 representations. Grouping by painting during model selection tests whether these approaches generalize to new works.
+
+For ST1, we report a frozen fusion result and a separately fine-tuned text model. Measuring the incremental benefit of the image requires the matching LaBSE text run and swapped-image results. For ST2, the largest development improvement comes from using all revealed responses to estimate a shared artwork effect. The image prior yields a further reduction in loss, with considerable variation across target languages. In ST3, adding low-vote training pairs improves cross-validated contrast. All findings in this draft use public development data or cross-validation within the released training split.
+% Add public system code URL, official evaluation scores and ranks, and acknowledgments when available.
+
+\section{Background}
+\paragraph{ST1.} Each example consists of a painting and a caption describing a native speaker's response. The labels are amusement, awe, contentment, excitement, anger, disgust, fear, and sadness. Filtering ambiguous labels leaves 160,504 caption instances across 28 languages in the public release. The task requires both a caption-only run and an image-conditioned run. Development inputs also include decoys that pair a caption with a different artwork so the organizers can measure whether the multimodal model responds to the image \citep{artemotion2027}.
+
+\paragraph{ST2.} For a painting $a$ and language $\ell$, $k_{a\ell}$ of $n_{a\ell}$ retained responses express one of the four positive emotions above. Their proportion is the target quantity. Eligibility requires at least five retained responses. The public release contains 16,868 eligible painting--language pairs across 25 languages. The task reveals several source-language proportions on each unseen painting and asks for predictions for the hidden target languages. Rows are indexed by painting, source, and target, and the task permits pooling all revealed rows for a painting. For example, if Chinese, Malay, Tamil, and Turkish shares are revealed, the model can use all four to predict the Korean share on that painting.
+
+\paragraph{ST3.}
+The input is a painting and a language. The gold value is the proportion of positive votes from that language group, using the same five-vote eligibility rule as ST2. The primary score measures whether the system predicts which groups respond more positively to the same painting \citep{artemotion2027}.
+
+\section{System Overview}
+\subsection{Caption and Image Models for ST1}
+The frozen feature grid uses LaBSE \citep{feng2022labse}, multilingual E5 \citep{wang2024e5}, and AfroXLMR-Social for captions. Image encoders include CLIP ViT-L/14 \citep{radford2021clip}, SigLIP~2 Base/16 \citep{tschannen2025siglip}, and DINOv2 Base/14 \citep{oquab2024dino}. Each encoder supplies one L2-normalized vector per input. The grid pairs each representation or image--caption concatenation with a linear softmax head, XGBoost \citep{chen2016xgboost}, or an MLP with two or three hidden layers. The three-layer head uses widths 256, 128, and 64, with ReLU and dropout after each hidden layer. Its eight logits yield the emotion label by argmax. The frozen LaBSE model with this head provides the matched text comparison for LaBSE--CLIP fusion.
+
+We also adapt the caption encoder to the task. In the XLM-R run, we take the L2-normalized final-layer first-token representation of XLM-R-base \citep{conneau2020xlmr} and feed it to the same three-layer head. We update the transformer layers and classifier while freezing the token embedding table. The LaBSE adaptation follows the same text-only design with LaBSE's pooled representation. An Optuna experiment was configured to compare tuned and fixed XGBoost heads over exported LaBSE features. Its score is pending verification.
+
+\subsection{Pooling Revealed Responses for ST2}
+The organizers' reference blends the source proportion $p_s$ with the target-language training prior $\pi_t$. We reproduce the blend $0.55p_s+0.45\pi_t$.
+
+Our first pooled model writes the logit for painting $a$ and language $\ell$ as $\mu_\ell+b_a$. We fit the language intercepts and artwork biases by minimizing binomial negative log-likelihood, with an L2 penalty on $b_a$. For a new painting, we hold the intercepts fixed and re-estimate its scalar bias from the revealed languages. The fitted bias shifts the prediction for every target.
+
+A second model smooths each revealed count toward its language prior before pooling. With revealed set $R_a$, its summary $z_a$ is
+\begin{align}
+d_{a\ell} &= \operatorname{logit}\!\left(
+\frac{k_{a\ell}+\alpha\sigma(\mu_\ell)}{n_{a\ell}+\alpha}\right)-\mu_\ell,\\
+z_a &= \frac{\sum_{\ell\in R_a}n_{a\ell}d_{a\ell}}
+{c+\sum_{\ell\in R_a}n_{a\ell}},
+\end{align}
+where $\sigma$ is the logistic function. The target logit is $\mu_t+w_t z_a$. We fit the slopes $w_t$ on simulated reveal masks, penalizing deviations from their common mean. A monotone affine transform in logit space and probability clipping calibrate the selected pooled-logit model.
+
+\subsection{Factorization and the CLIP Prior}
+The bias model shifts all language logits equally for a painting. We add a low-rank interaction $u_a^\top v_\ell$ to model departures from that shared shift:
+\begin{equation}
+\eta_{a\ell}=\mu_\ell+b_a+u_a^\top v_\ell,\qquad
+p_{a\ell}=\sigma(\eta_{a\ell}).
+\end{equation}
+With logits $\eta$, the unnormalized binomial loss for each observed cell is $n\log(1+e^\eta)-k\eta$. We sum it across training cells and penalize the squared artwork bias and both factor matrices. We initialize the intercepts from the fitted bias model and the factors from a truncated SVD of its count residuals. At prediction time, we infer $b_a$ and $u_a$ from the revealed cells with a regularized Newton solve, keeping the learned language parameters fixed. This adaptation is commonly called fold-in.
+
+The visual model writes $b_a=w_b^\top x_a+\beta_a$ and $u_a=W^\top x_a+\delta_a$. Here $x_a$ is a whitened PCA projection of the frozen, normalized CLIP vector. We fit the image mappings, residuals, and language parameters jointly. The L2 penalties on $\beta_a$ and $\delta_a$ shrink the inferred painting parameters toward their image-based estimates. When visual features are unavailable for a training painting, we use the mean image representation in projected space. For a held-out painting, the optimizer updates only $\beta_a$ and $\delta_a$ from the revealed responses. These pooled models return the same prediction for a given painting and target across its named source rows.
+
+We also evaluate an XGBoost model that uses the source and target identities, target prior, pooled evidence, per-language revealed proportions and reconstructed counts, and optional CLIP coordinates. It treats the named source as a feature, so its predictions can vary across source rows for the same target. It fits a logistic objective to target proportions weighted by target counts and is calibrated on out-of-fold predictions.
+
+\subsection{Image-Only Sentiment Models for ST3}
+For a normalized frozen image embedding $x_a$, we predict language $\ell$ with logit $b+b_\ell+x_a^\top(w+w_\ell)$. The shared vector $w$ models the painting's overall valence and $w_\ell$ lets its visual features have different effects by language. The head minimizes an L2-regularized binomial loss. We compare CLIP ViT-L/14, SigLIP~2 Base/16 at 224 pixels, SigLIP~2 So400m/14 at 384 pixels, and DINOv2 Base/14.
+
+To use pairs with one to four votes, we add $d_\ell\mathbf{1}[n_{a\ell}<5]$ to the training logit. This lets the low-vote pairs inform the shared visual weights while absorbing a possible shift in their language-specific positive rate. At inference we use the logit for eligible pairs, which omits $d_\ell$. We also compare blends that average model probabilities. In separate development experiments, we adapt the last SigLIP~2 block and its pooling head either directly on ST3 counts or after training on the eight ST1 emotion counts aggregated by painting and language, using images as input in both cases.
+
+\section{Experimental Setup}
+\paragraph{ST1 splits and metric.}
+The painting-grouped training partition contains 136,919 fit captions (1,414 paintings) and 15,528 tuning captions (158 paintings). The labeled development partition contains 8,057 captions from 86 other paintings. We score macro-F1 over the gold-supported emotions in each language and report the unweighted mean over languages. The separate development input has 16,114 IDs including decoys. The fusion notebook also supports three controlled image swaps per validation caption and reports the F1 change and label flip rate. Holding the text and head fixed in the fusion comparison controls for classifier choice.
+
+\paragraph{ST2 splits and metric.}
+We form five shuffled folds from 1,572 training paintings. Of these, 1,553 have enough eligible languages to generate held-out triples. For each of those paintings we draw five masks, setting the reveal fraction uniformly between 0.3 and 0.7 before rounding and keeping at least one language on each side. Every model uses the same masks. We retain all labeled cells in the selected count models' training objectives, including cells with fewer than five votes. The development file contains 2,320 triples from 83 paintings and 21 scored target languages.
+
+The primary metric clips $q$ to $[0.01,0.99]$ and evaluates
+\begin{equation}
+-\frac{k\log_2 q+(n-k)\log_2(1-q)}{n}.
+\end{equation}
+We average within each ordered source--target pair, then across partners for each target, and finally over target languages supported by at least five sources and three paintings. Development gold counts come from the released validation annotations. To match the information available in phase inputs, the models infer source counts from the published proportions, choosing the smallest compatible denominator of at least five within the training vote range. We apply the same reconstruction to rounded source proportions in cross-validation. Bootstrap standard errors use 500 painting-level resamples shared across systems. On a resample, pairs absent from the sample drop out of that replicate's average.
+
+\paragraph{ST3 splits and metrics.}
+ST3 uses 16,019 eligible training pairs and 849 development pairs. The low-vote models add 19,378 training pairs. We use five painting-grouped folds and remove all pairs for held-out paintings from the fit. For model selection, we omit English, Arabic, and Chinese from out-of-fold scoring to match evaluation coverage. We report development scores on the released language mix. Cultural contrast averages Pearson correlations across paintings with at least three languages and varying gold shares, assigning zero to constant predictions. Development contrast covers 82 paintings. The secondary metric averages log loss within each language and across the 17 development languages with at least 20 pairs. We use 2,000 paired painting resamples for contrast intervals.
+
+\section{Results and Analysis}
+\subsection{ST1 Development Results}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+System & Macro-F1 \\
+\midrule
+Organizers' XLM-R text-only & 0.550 \\
+Organizers' XLM-R + ViT fusion & 0.535 \\
+\midrule
+Fine-tuned XLM-R + MLP, text-only & 0.5400 \\
+Frozen LaBSE + CLIP + MLP, fusion & 0.549$^{\dagger}$ \\
+\bottomrule
+\end{tabular}
+\caption{ST1 development results. The dagger marks the fusion score recorded in the project presentation. The labeled XLM-R result comes from saved checkpoint inference.}
+\label{tab:st1}
+% Recover the matched LaBSE text score and the fusion swap/decoy results before submission.
+% Sources: ST1_XLMR_Inference_Only.ipynb and slides/ArtEmotion28_ST2_Oral_Exam_.pptx.
+\end{table}
+
+Table~\ref{tab:st1} reports the two available system scores. Fine-tuned XLM-R achieved 63.26\% accuracy and 0.5400 macro-F1, 0.010 below the organizers' caption baseline. The frozen LaBSE--CLIP run was the strongest configuration in the recorded frozen-feature comparison, with LaBSE and the same head the strongest text-only frozen configuration. Its recorded 0.549 exceeds the organizers' multimodal reference by 0.014. The matched text-only score and decoy results are pending verification from run exports. The XLM-R score measures a different caption encoder and therefore cannot establish the image gain of the LaBSE system.
+
+The XLM-R breakdown shows substantial variation across languages. Chinese scored 0.856 on 347 captions and Kyrgyz 0.817 on 306, while IsiNdebele scored 0.296 on 102 and IsiXhosa 0.318 on 95. Setswana scored 0.365 despite having 288 validation captions. These differences motivate examining both emotion support and model confusions in the matched fusion runs, since low support and difficult prediction can both contribute to a low macro-F1.
+
+\subsection{ST2 Development and Ablations}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+System & Train CV & Dev \\
+\midrule
+Organizer blend & $0.7557_{(.0145)}$ & $0.7954_{(.0356)}$ \\
+Language + artwork bias & $0.6603_{(.0171)}$ & $0.7340_{(.0406)}$ \\
+Pooled logit & $0.6597_{(.0167)}$ & $0.7329_{(.0412)}$ \\
+Factorization & $0.6578_{(.0169)}$ & $0.7338_{(.0412)}$ \\
+Factorization + CLIP & $\mathbf{0.6420}_{(.0167)}$ & $0.7180_{(.0408)}$ \\
+XGBoost + CLIP & $0.6528_{(.0165)}$ & $\mathbf{0.7110}_{(.0398)}$ \\
+\bottomrule
+\end{tabular}
+\caption{ST2 log loss in bits per annotator, with painting-bootstrap standard errors in parentheses. Lower is better. Train CV uses simulated masks, while Dev uses the released reveal pattern.}
+\label{tab:st2}
+% Source: st2_gbm_results/{cv,dev}_comparison.csv.
+\end{table}
+
+The development score for a constant 0.5 is 1.0000 bits, the target prior alone scores 0.8814, and copying the source scores 1.0535. The organizers' blend reaches 0.7954. Estimating a shared painting bias from all revealed languages reduces this to 0.7340, accounting for about four-fifths of the improvement to the CLIP-prior system (Table~\ref{tab:st2}). Pooled logits and plain factorization remain close to the bias-only model on development. In training CV, ranks 2, 4, and 8 give 0.6587, 0.6578, and 0.6582 at the selected factor penalty. The small differences suggest limited benefit from increasing rank under this reveal protocol.
+
+Adding the image prior reduces loss by $0.0158$ bits in both training CV and development (paired bootstrap SEs $0.0018$ and $0.0071$, respectively). Using 32 instead of 64 PCA components raises the CV loss from 0.6420 to 0.6431 at the selected ridge penalty. Increasing the ridge penalty from 15 to 400 at 64 components raises it to 0.6504. The CLIP model's $0.0773$-bit development reduction from the organizer blend is 9.7\% (paired SE $0.0129$). In training CV, the loss reduction relative to plain factorization is larger for one revealed language (0.8289 to 0.7868) than for four or more (0.6516 to 0.6366). The smallest reveal buckets in development contain only three paintings with one source and two paintings with two sources, so they provide limited evidence about the same pattern.
+
+The exploratory XGBoost system has the lowest observed development loss. Its $0.0070$-bit improvement over CLIP factorization has a paired SE of $0.0075$, and its training-CV loss is $0.0108$ bits higher. We therefore treat the visual factor model as the strongest candidate by the training-CV criterion.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Target & Paintings & Plain & + CLIP \\
+\midrule
+Kyrgyz & 10 & 0.825 & 0.525 \\
+Tamil & 21 & 0.643 & 0.569 \\
+Hausa & 27 & 0.617 & 0.664 \\
+Tagalog & 16 & 0.921 & 0.959 \\
+\bottomrule
+\end{tabular}
+\caption{Selected ST2 development targets. Loss is in bits per annotator.}
+\label{tab:targets}
+\end{table}
+
+\paragraph{Language differences and errors.}
+The image prior lowers development loss for 11 of 21 targets. Kyrgyz accounts for roughly 90\% of the macro-averaged improvement over plain factorization. Recomputing the mean over the other 20 targets gives a reduction of 0.0016 bits. Table~\ref{tab:targets} shows both gains and regressions. On Rubens's \textit{Hagar in the Desert}, the four revealed shares were between 0.60 and 0.80. The image-prior model predicted 0.63 for Korean, where the observed share was zero of five. On \textit{Breast-Feeding Mother}, it predicted 0.47 for Hausa, where all five votes were positive. These cases illustrate how borrowing strength across groups can attenuate large target-specific departures. With five votes per target, an extreme observed proportion can also arise through sampling.
+
+\subsection{ST3 Contrast and Calibration}
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+System & CV $r$ & Dev $r$ & Dev bits \\
+\midrule
+SigLIP Base, eligible, $C=0.3$ & .4545 & .4678 & .7517 \\
+SigLIP Base, eligible, $C=1$ & .4540 & .4748 & .7528 \\
+SigLIP Base, all votes & .4632 & .4741 & .7496 \\
+SigLIP Base + low-vote bias & .4657 & .4841 & .7474 \\
+\quad with weaker L2 penalty & .4649 & \textbf{.4989} & .7487 \\
+70/30 blend, original & .4694 & .4818 & .7382 \\
+70/30 blend, weaker L2 & \textbf{.4723} & .4980 & .7357 \\
+Three-way blend with So400m & .4710 & .4840 & \textbf{.7340} \\
+\bottomrule
+\end{tabular}
+\caption{ST3 cultural contrast ($r$, higher is better) and log loss in bits. CV omits the three excluded evaluation languages for scoring. Development uses the released language mix.}
+\label{tab:st3}
+% Sources: ST3_SigLIP2_Low_Vote_Transfer.ipynb and ST3_Blend_Comparison.ipynb.
+\end{table}
+
+The strongest frozen encoder in the initial matched-head comparison is SigLIP~2 Base (0.4669 development contrast), followed by CLIP (0.4604), So400m (0.4592), and DINOv2 (0.4345). The local CLIP baseline shows that allowing language-specific image weights matters. A common visual slope scores 0.3687 and language-specific slopes reach 0.4602 on development, compared with 0.3644 for language priors. The organizers report 0.45 for their CLIP ViT-B/32 baseline \citep{artemotion2027}.
+
+Table~\ref{tab:st3} compares the low-vote and blend experiments. At fixed $C=0.3$, adding low-vote pairs raises CV contrast from 0.4545 to 0.4632. Adding the low-vote intercept raises it further to 0.4657. The 70/30 blend with weaker SigLIP regularization leads CV at 0.4723, improving over the original blend by 0.0029 (paired 95\% interval $[-0.0002,0.0059]$). The standalone, more lightly regularized SigLIP model is marginally ahead on development contrast, while the blend has lower log loss. The three-way blend gives the lowest log loss among these runs. This ordering reflects the different goals of matching variation across languages and estimating reliable absolute probabilities.
+
+Direct SigLIP~2 fine-tuning peaks at 0.4673 development contrast across the tested learning rates, below the separately tuned frozen reference at 0.4754. The best checkpoint after ST1 emotion transfer scores 0.4584. In a separate CLIP study, fitting the within-painting correlation objective directly also underperforms the binomial reference (Appendix~\ref{sec:st3-additional}).
+
+\section{Conclusion}
+In ST1, the recorded LaBSE--CLIP run motivates a matched test of image contribution. In ST2, revealed responses provide most of the improvement, and the CLIP prior adds a smaller, uneven gain across languages. In ST3, collecting supervision from low-vote pairs and letting visual evidence vary by language improves prediction from the painting alone. These results favor different uses of image features depending on the information available at inference.
+
+\section*{Limitations and Ethical Considerations}
+The development sets are small, with 86 paintings in ST1, 83 in ST2, and 82 contributing to ST3 contrast. Several ST2 target languages have very few development paintings or votes. Languages also vary in sample size and emotion support in ST1. The released development language mix includes English, Arabic, and Chinese, which are excluded as scored targets in the final evaluation. The results describe annotator groups in this dataset. Language is an imperfect proxy for culture, and aggregate response estimates should not be used to infer an individual's emotion. The annotations are anonymized and released under CC BY 4.0. The underlying artwork rights are separate \citep{artemotion2027}.
+
+\bibliography{references}
+
+\appendix
+\section{Reproduction Details}
+\paragraph{Data and encoders.}
+Experiments use the ArtEmotion-28 data revision
+\href{https://github.com/artemotion-28/artemotion-28/tree/290e1979614985eb0338084616b00beabce637e7}{\texttt{290e197}}.
+We use the OpenAI CLIP ViT-L/14 checkpoint at revision \href{https://huggingface.co/openai/clip-vit-large-patch14/tree/32bd64288804d66eefd0ccbe215aa642df71cc41}{\texttt{32bd642}}. We apply its image processor to EXIF-corrected RGB paintings and normalize the 768-dimensional projected image vector. The ST2 cache reuses 1,636 vectors from ST1. The feature extractor uses Transformers 4.57.6 and Sentence Transformers 5.1.2. The factor models use SciPy's L-BFGS-B and scikit-learn PCA.
+
+\paragraph{ST1.}
+The frozen grid uses training seed 42 and painting split seed 2027. Neural heads use AdamW, an inverse square-root class frequency loss weight, and dropout 0.2. The frozen MLP uses batches of 1,024, learning rate $10^{-3}$, weight decay 0.01, and up to 30 epochs with patience five. Fine-tuned XLM-R-base uses 128 tokens, batches of 16 with four accumulation steps, and mixed precision on a Tesla T4. Starting learning rates are $2\times10^{-5}$ for the encoder and $3\times10^{-4}$ for the classifier, with weight decay 0.01. The schedule warms up during the first 10\% of the first epoch and halves rates on a tuning plateau. The best checkpoint in the inference notebook is epoch 12.
+
+\paragraph{ST2.}
+The shuffle and reveal seed is 2027. The selected shared bias penalty is 0.25. The pooled model uses $\alpha=2$, $c=15$, and slope penalty 200. Factorization uses rank four and L2 penalties of 12 on both factor matrices. The CLIP model uses 64 whitened PCA dimensions fit on training-fold embeddings and scales projected coordinates by $1/\sqrt{A}$ for $A$ training artworks. Ridge coefficients for the image bias and image factor mappings are $15/A$ and $(15/A)(12/0.25)$, respectively. The selected XGBoost model uses 31 leaves, 200 boosting rounds, and learning rate 0.065. We fit calibration slope and intercept using out-of-fold logits and search minimum probabilities 0.01, 0.02, 0.03, and 0.05. The pooled-logit and XGBoost runs in Table~\ref{tab:st2} use calibration. The bias and factor models use raw probabilities subject to metric clipping.
+
+\paragraph{ST3.}
+We use Transformers 4.57.1 and L2-normalized CLIP projections or SigLIP~2 pooled outputs with their checkpoint processors. The shared and language-specific weights and language intercepts receive L2 coefficient $1/C$ in the summed binomial objective, using the convention $\lambda\|\theta\|^2/2$. Low-vote intercepts receive $10/C$ and the global intercept is unpenalized. We fit with L-BFGS-B. The original 70/30 blend combines low-vote SigLIP~2 Base and CLIP heads at $C=0.3$. The selected blend sets the SigLIP head to $C=1$. The three-way blend uses 55\% SigLIP Base, 25\% CLIP, and 20\% SigLIP So400m, each with the low-vote head at $C=0.3$. The five-fold split and bootstrap use seed 42.
+
+\section{Additional ST3 Comparisons}
+\label{sec:st3-additional}
+In the CLIP-only contrast study, the eligible-pair binomial head at $C=0.3$ scored 0.4516 in test-like CV. Including low-vote pairs raised it to 0.4610, and adding the low-vote bias reached 0.4630. The latter won all five folds against that reference (gain 0.0113, paired 95\% interval $[0.0074,0.0149]$). A head refined directly on the within-painting Pearson objective reached 0.4084 at the better of the two standalone settings. Averaging it with the binomial probabilities reached 0.4543. A nearest-neighbor blend scored 0.4521. In a later regularization pilot, increasing the shared visual penalty moved contrast from 0.4630 to 0.4631, and the paired interval included zero.
+
+The SigLIP~2 adaptation updates the final encoder block, final normalization, and vision pooling head. In the first experiment, direct ST3 adaptation used encoder learning rate $10^{-5}$ for four epochs. The transfer experiment used three epochs of eight-emotion supervision before the four ST3 epochs. A later direct sweep used encoder rates $10^{-6}$ and $3\times10^{-6}$, head rate $10^{-4}$, and validation patience three. These runs use development for checkpoint selection.
+
+\end{document}

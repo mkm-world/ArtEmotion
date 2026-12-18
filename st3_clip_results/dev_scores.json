@@ -1,0 +1,28 @@
+{
+  "encoder": "openai/clip-vit-large-patch14",
+  "C": 0.3,
+  "train_pairs": 16019,
+  "clip_train_pairs": 16001,
+  "dev_pairs": 849,
+  "language_prior_fallback_dev_pairs": 2,
+  "scores": {
+    "language_prior": {
+      "cultural_contrast": 0.3643937470054294,
+      "log_loss_bits": 0.8677576360245521,
+      "paintings_scored": 82,
+      "languages_scored_for_log_loss": 17
+    },
+    "clip_shared": {
+      "cultural_contrast": 0.3687161084942897,
+      "log_loss_bits": 0.7737565801229968,
+      "paintings_scored": 82,
+      "languages_scored_for_log_loss": 17
+    },
+    "clip_language_interaction": {
+      "cultural_contrast": 0.46018080635373615,
+      "log_loss_bits": 0.7571831367555156,
+      "paintings_scored": 82,
+      "languages_scored_for_log_loss": 17
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# Local notes, presentation drafts, and editor metadata
+.DS_Store
+/.chart-data-*/
+/slides/
+/st2_agent_guide.md
+/tests.ipynb
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+
+# Downloaded data, saved features, and checkpoints
+/data/
+/artemotion-28*/
+/clip_cache/
+*.npy
+*.npz
+*.pt
+*.pth
+*.safetensors
+
+# Regenerate row-level exports and competition submission files locally
+*_predictions.csv
+*_predictions.csv.gz
+predictions.csv
+predictions.csv.gz
+fold_[0-9]*.csv.gz
+artist_folds.csv
+*.zip
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz

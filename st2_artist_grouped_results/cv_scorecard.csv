@@ -1,0 +1,4 @@
+scope,model,log_loss_bits,delta_vs_clip_bits,paired_ci_low,paired_ci_high,ranked_targets,paintings,triples
+final_target_proxy,Stage 5 CLIP,0.64228598447883,0.0,0.0,0.0,22,1520,179399
+final_target_proxy,50% CLIP + 50% SigLIP2,0.6419302110986566,-0.00035577338017345195,-0.001656714983110283,0.0008594685303779741,22,1520,179399
+final_target_proxy,80% Stage 5 CLIP + 20% XGBoost,0.640136069915775,-0.002149914563055022,-0.003928078830911061,-0.0004404944116778804,22,1520,179399

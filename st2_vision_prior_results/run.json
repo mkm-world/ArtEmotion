@@ -1,0 +1,8 @@
+{
+  "siglip2_cache_key": "290e1979614985eb0338084616b00beabce637e7:google/siglip2-base-patch16-224:75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2:siglip:fp16:v1",
+  "pca_components": 64,
+  "image_penalty": 15.0,
+  "clip_control_delta_bits": 0.0,
+  "bootstrap_replicates": 1000,
+  "clip_max_prediction_difference_vs_saved": 1.1102230246251565e-16
+}

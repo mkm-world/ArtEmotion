@@ -1,0 +1,8 @@
+{
+  "seed": 181226,
+  "epochs": 55,
+  "batch_size": 96,
+  "width": 64,
+  "device": "cpu",
+  "siglip2_cache_key": "290e1979614985eb0338084616b00beabce637e7:google/siglip2-base-patch16-224:75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2:siglip:fp16:v1"
+}

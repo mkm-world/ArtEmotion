@@ -1,0 +1,25 @@
+{
+  "fold_group": "WikiArt painting ID prefix before first underscore",
+  "folds": 5,
+  "training_paintings": 1572,
+  "training_artists": 521,
+  "validation_masks_per_painting": 5,
+  "bootstrap_cluster": "artist",
+  "bootstrap_replicates": 1000,
+  "excluded_proxy_targets": [
+    "Arabic",
+    "Chinese",
+    "English"
+  ],
+  "pca_components": 64,
+  "image_penalty": 15.0,
+  "siglip2_cache_key": "290e1979614985eb0338084616b00beabce637e7:google/siglip2-base-patch16-224:75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2:siglip:fp16:v1",
+  "xgboost": {
+    "leaves": 31,
+    "iterations": 200,
+    "include_image": true,
+    "calibrated": true,
+    "xgboost_version": "3.1.2"
+  },
+  "proxy_artists": 504
+}
